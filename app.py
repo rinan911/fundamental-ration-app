@@ -9,14 +9,93 @@ st.set_page_config(
 
 st.markdown("<h2 style='text-align:center;'>📊 Fundamental Ratio Calculator</h2>", unsafe_allow_html=True)
 st.markdown(
-    "<p style='text-align:center; color:gray;'>Enter numbers from the annual report. All values in the same unit (₹ crore, ₹ lakh, etc.).</p>",
+    "<p style='text-align:center; color:gray;'>Enter numbers from the annual report. Keep all ₹ values in the same unit (₹ crore, ₹ lakh, etc.).</p>",
     unsafe_allow_html=True,
 )
 
 st.markdown("---")
 
+# --------- SECTOR SELECTION ---------
+st.subheader("1️⃣ Choose Sector")
+
+SECTOR_RULES = {
+    "Auto": {
+        "pe": (15.0, 25.0),
+        "pb": (2.0, 5.0),
+        "de": (0.0, 0.8),
+        "roe": (14.0, 20.0),
+        "roce": (14.0, 20.0),
+        "ev_ebitda": (8.0, 14.0),
+    },
+    "Banking / Finance": {
+        "pe": (10.0, 18.0),
+        "pb": (1.2, 3.0),
+        "de": None,
+        "roe": (13.0, 18.0),
+        "roce": None,
+        "ev_ebitda": None,
+    },
+    "FMCG": {
+        "pe": (35.0, 55.0),
+        "pb": (8.0, 18.0),
+        "de": (0.0, 0.5),
+        "roe": (18.0, 25.0),
+        "roce": (18.0, 25.0),
+        "ev_ebitda": (20.0, 30.0),
+    },
+    "Pharma": {
+        "pe": (18.0, 30.0),
+        "pb": (2.5, 6.0),
+        "de": (0.0, 0.7),
+        "roe": (13.0, 20.0),
+        "roce": (13.0, 20.0),
+        "ev_ebitda": (12.0, 20.0),
+    },
+    "IT / Tech": {
+        "pe": (20.0, 35.0),
+        "pb": (3.0, 9.0),
+        "de": (0.0, 0.5),
+        "roe": (15.0, 22.0),
+        "roce": (15.0, 22.0),
+        "ev_ebitda": (14.0, 22.0),
+    },
+    "Steel / Metals": {
+        "pe": (6.0, 12.0),
+        "pb": (0.7, 2.0),
+        "de": (0.0, 1.5),
+        "roe": (10.0, 18.0),
+        "roce": (10.0, 18.0),
+        "ev_ebitda": (4.0, 8.0),
+    },
+    "Cement / Building Materials": {
+        "pe": (18.0, 30.0),
+        "pb": (2.5, 6.0),
+        "de": (0.0, 0.8),
+        "roe": (12.0, 18.0),
+        "roce": (12.0, 18.0),
+        "ev_ebitda": (10.0, 16.0),
+    },
+    "Other / Mixed": {
+        "pe": (12.0, 25.0),
+        "pb": (1.2, 4.0),
+        "de": (0.0, 1.0),
+        "roe": (13.0, 20.0),
+        "roce": (13.0, 20.0),
+        "ev_ebitda": (8.0, 14.0),
+    },
+}
+
+sector = st.selectbox(
+    "Select the sector of the stock you are analysing:",
+    list(SECTOR_RULES.keys()),
+    index=4  # default: IT / Tech
+)
+
+rules = SECTOR_RULES[sector]
+
+st.markdown("---")
+
 # --------- INPUTS LAYOUT ---------
-# Use 3 columns for cleaner layout
 col_market, col_pl, col_bs = st.columns(3)
 
 # ---------- Market Data ----------
@@ -38,7 +117,7 @@ with col_pl:
     total_expense = st.number_input("Total expense", min_value=0.0, value=0.0)
     pbt = st.number_input("PBT", min_value=0.0, value=0.0)
     tax = st.number_input("Tax", min_value=0.0, value=0.0)
-    pat = st.number_input("PAT (Net profit)", min_value=0.0, value=0.0)
+    pat = st.number_input("PAT / Net profit", min_value=0.0, value=0.0)
 
     ebit_reported = st.number_input("EBIT (if reported)", min_value=0.0, value=0.0)
     ebitda_reported = st.number_input("EBITDA (if reported)", min_value=0.0, value=0.0)
@@ -59,10 +138,12 @@ with col_bs:
 
 st.markdown("---")
 
+
 def div(a, b):
     if b == 0 or b is None:
         return None
     return a / b
+
 
 # --------- CALCULATE BUTTON ---------
 center_col = st.columns(3)[1]
@@ -90,12 +171,10 @@ if calculate:
     ev = market_cap + net_debt if net_debt > 0 else market_cap + total_debt - cash_eq
     ev_ebitda = div(ev, ebitda)
 
-    # --------- PRETTY RESULTS ---------
+    # --------- PRETTY METRICS ---------
     st.markdown("## ⭐ Key Ratios")
 
-    # Row 1
     r1c1, r1c2, r1c3, r1c4 = st.columns(4)
-    # Row 2
     r2c1, r2c2, r2c3, r2c4 = st.columns(4)
 
     def metric_box(col, label, value, suffix=""):
@@ -108,22 +187,109 @@ if calculate:
                 else:
                     st.metric(label, f"{value}{suffix}")
 
-    # First row metrics
     metric_box(r1c1, "EPS", eps)
     metric_box(r1c2, "Book Value (BV)", bv)
     metric_box(r1c3, "P/E", pe)
     metric_box(r1c4, "P/B", pb)
 
-    # Second row metrics
     metric_box(r2c1, "D/E", de)
     metric_box(r2c2, "ROE (%)", roe, "%")
     metric_box(r2c3, "ROCE (%)", roce, "%")
     metric_box(r2c4, "EV/EBITDA", ev_ebitda)
 
-    # Internal details in expander
+    # --------- SECTOR-BASED INTERPRETATION ---------
+    st.markdown("## 🔎 Sector-Based Interpretation")
+
+    def badge(text, color):
+        return f"<span style='background-color:{color}; color:white; padding:3px 8px; border-radius:10px; font-size:12px;'>{text}</span>"
+
+    def rate_range(value, low, high, invert=False):
+        if value is None or low is None or high is None:
+            return None, badge("No sector rule", "#6b7280")
+
+        if not invert:
+            if value < low:
+                return "good", badge("Cheap vs sector", "#22c55e")
+            elif value <= high:
+                return "ok", badge("Normal for sector", "#eab308")
+            else:
+                return "bad", badge("Expensive / stretched", "#ef4444")
+        else:
+            if value < low:
+                return "bad", badge("Weak vs sector", "#ef4444")
+            elif value <= high:
+                return "ok", badge("Decent for sector", "#eab308")
+            else:
+                return "good", badge("Strong vs sector", "#22c55e")
+
+    scores = {"good": 0, "ok": 0, "bad": 0}
+
+    # P/E
+    if pe is not None and rules.get("pe") is not None:
+        low, high = rules["pe"]
+        pe_score, pe_badge = rate_range(pe, low, high, invert=False)
+        if pe_score:
+            scores[pe_score] += 1
+        st.markdown(f"**P/E ({pe:.2f}):** {pe_badge}", unsafe_allow_html=True)
+
+    # P/B
+    if pb is not None and rules.get("pb") is not None:
+        low, high = rules["pb"]
+        pb_score, pb_badge = rate_range(pb, low, high, invert=False)
+        if pb_score:
+            scores[pb_score] += 1
+        st.markdown(f"**P/B ({pb:.2f}):** {pb_badge}", unsafe_allow_html=True)
+
+    # D/E (if sector uses it)
+    if de is not None and rules.get("de") is not None:
+        low, high = rules["de"]
+        de_score, de_badge = rate_range(de, low, high, invert=False)
+        if de_score:
+            scores[de_score] += 1
+        st.markdown(f"**D/E ({de:.2f}):** {de_badge}", unsafe_allow_html=True)
+
+    # ROE
+    if roe is not None and rules.get("roe") is not None:
+        low, high = rules["roe"]
+        roe_score, roe_badge = rate_range(roe, low, high, invert=True)
+        if roe_score:
+            scores[roe_score] += 1
+        st.markdown(f"**ROE ({roe:.2f}%):** {roe_badge}", unsafe_allow_html=True)
+
+    # ROCE
+    if roce is not None and rules.get("roce") is not None:
+        low, high = rules["roce"]
+        roce_score, roce_badge = rate_range(roce, low, high, invert=True)
+        if roce_score:
+            scores[roce_score] += 1
+        st.markdown(f"**ROCE ({roce:.2f}%):** {roce_badge}", unsafe_allow_html=True)
+
+    # EV/EBITDA
+    if ev_ebitda is not None and rules.get("ev_ebitda") is not None:
+        low, high = rules["ev_ebitda"]
+        ev_score, ev_badge = rate_range(ev_ebitda, low, high, invert=False)
+        if ev_score:
+            scores[ev_score] += 1
+        st.markdown(f"**EV/EBITDA ({ev_ebitda:.2f}):** {ev_badge}", unsafe_allow_html=True)
+
+    # --------- OVERALL VERDICT ---------
+    st.markdown("## ✅ Overall View for this Sector")
+
+    good = scores["good"]
+    ok_ = scores["ok"]
+    bad = scores["bad"]
+
+    if good >= 3 and bad == 0:
+        overall_text = "Overall: 🟢 Stock looks **attractive** for this sector."
+    elif bad >= 3 and good == 0:
+        overall_text = "Overall: 🔴 Stock looks **risky / expensive** for this sector."
+    else:
+        overall_text = "Overall: 🟡 Stock looks **mixed / fairly valued** for this sector."
+
+    st.markdown(f"**{overall_text}**")
+    st.caption("This is a rule-based view tuned for India, growth tilt. Always compare with peers and multiple years.")
+
     with st.expander("🔍 Internal calculated values (for checking)"):
         st.write(f"**EBIT:** {ebit if ebit is not None else '—'}")
         st.write(f"**EBITDA:** {ebitda if ebitda is not None else '—'}")
         st.write(f"**Enterprise Value (EV):** {ev if ev is not None else '—'}")
-
-    st.caption("Tip: Keep all rupee values in the same unit (all in ₹ crore, or all in ₹).")
